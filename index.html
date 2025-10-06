@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScanAm - Drug Verification</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.23.5/babel.min.js"></script>
+    <style>
+        body { font-family: -apple-system, sans-serif; margin: 0; padding: 0; }
+        .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        // Lucide Icons as SVG components
+        const Camera = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>;
+        const Search = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>;
+        const FileText = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>;
+        const Info = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>;
+        const CheckCircle = ({size=24}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>;
+        const XCircle = ({size=24}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>;
+        const Users = ({size=24}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>;
+        const Globe = ({size=24}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>;
+        const MapPin = ({size=24}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>;
+        const AlertTriangle = ({size=24}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>;
+        const X = ({size=24}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>;
+
+        function App() {
+            const [activeTab, setActiveTab] = useState('scan');
+            const [language, setLanguage] = useState('en');
+            const [scanResult, setScanResult] = useState(null);
+            const [showMenu, setShowMenu] = useState(false);
+            const [scanning, setScanning] = useState(false);
+            const [showCamera, setShowCamera] = useState(false);
+            const [scanProgress, setScanProgress] = useState(0);
+            const [voiceAssistant, setVoiceAssistant] = useState(false);
+            const [assistantMessage, setAssistantMessage] = useState('');
+            const [isSpeaking, setIsSpeaking] = useState(false);
+
+            const translations = {
+                en: { appName: 'ScanAm', tagline: 'Scan Your Medicine, Stay Safe', scan: 'Scan', pharmacies: 'Pharmacies', report: 'Report', profile: 'Profile', scanQR: 'Scan QR', authentic: 'AUTHENTIC', fake: 'FAKE', authenticMsg: 'Verified by NAFDAC', fakeMsg: 'WARNING: May be fake', manufacturer: 'Manufacturer', batch: 'Batch', expiry: 'Expiry', nafdac: 'NAFDAC', selectLanguage: 'Language', voiceAssistant: 'Voice Assistant', helpMe: 'Help Me', greeting: 'Welcome! Tap to scan.' },
+                yo: { appName: 'ScanAm', tagline: 'Ṣayẹwo Oogun', scan: 'Ṣayẹwo', pharmacies: 'Ile Oogun', report: 'Ròyìn', profile: 'Profaili', scanQR: 'Ṣayẹwo QR', authentic: 'OTITỌ', fake: 'EKE', authenticMsg: 'Ti jẹrisi', fakeMsg: 'Oogun eke', manufacturer: 'Oluṣe', batch: 'Batch', expiry: 'Ipari', nafdac: 'NAFDAC', selectLanguage: 'Ede', voiceAssistant: 'Oluranlowo', helpMe: 'Ran mi', greeting: 'Kaabo!' },
+                ha: { appName: 'ScanAm', tagline: 'Duba Magani', scan: 'Duba', pharmacies: 'Kantuna', report: 'Rahoto', profile: 'Bayani', scanQR: 'Duba QR', authentic: 'GASKIYA', fake: 'KARYA', authenticMsg: 'An tabbatar', fakeMsg: 'Magani karya', manufacturer: 'Mai Kera', batch: 'Batch', expiry: 'Karewa', nafdac: 'NAFDAC', selectLanguage: 'Harshe', voiceAssistant: 'Mataimaki', helpMe: 'Taimaka', greeting: 'Sannu!' },
+                ig: { appName: 'ScanAm', tagline: 'Nyochaa Ọgwụ', scan: 'Nyochaa', pharmacies: 'Ụlọ Ọgwụ', report: 'Kpesa', profile: 'Profaịlụ', scanQR: 'Nyochaa QR', authentic: 'EZI', fake: 'ADỊGBOROJA', authenticMsg: 'Ekwenyela', fakeMsg: 'Ọgwụ adịgboroja', manufacturer: 'Onye Mepụtara', batch: 'Batch', expiry: 'Ngwụcha', nafdac: 'NAFDAC', selectLanguage: 'Asụsụ', voiceAssistant: 'Enyemaka', helpMe: 'Nyere m', greeting: 'Nnọọ!' }
+            };
+
+            const t = translations[language];
+
+            const drugs = [
+                { name: 'Paracetamol 500mg', manufacturer: 'Emzor Pharmaceutical', batch: 'BT2024-089', expiry: '12/2026', status: 'authentic', nafdac: 'A4-0123' },
+                { name: 'Ibuprofen 400mg', manufacturer: 'Unknown', batch: 'XX0000', expiry: '01/2024', status: 'fake', nafdac: 'Invalid' }
+            ];
+
+            const handleScan = () => {
+                setScanResult(null);
+                setShowCamera(true);
+                setScanProgress(0);
+                const interval = setInterval(() => {
+                    setScanProgress(p => {
+                        if (p >= 100) { clearInterval(interval); return 100; }
+                        return p + 10;
+                    });
+                }, 200);
+                setTimeout(() => { setShowCamera(false); setScanning(true); }, 2500);
+                setTimeout(() => {
+                    setScanResult(drugs[Math.floor(Math.random() * drugs.length)]);
+                    setScanning(false);
+                }, 4000);
+            };
+
+            const speak = (text) => {
+                setAssistantMessage(text);
+                setIsSpeaking(true);
+                if ('speechSynthesis' in window) {
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = 'en-GB';
+                    utterance.pitch = 1.2;
+                    utterance.onend = () => setIsSpeaking(false);
+                    setTimeout(() => window.speechSynthesis.speak(utterance), 100);
+                }
+                setTimeout(() => setAssistantMessage(''), 5000);
+            };
+
+            const toggleVoice = () => {
+                setVoiceAssistant(!voiceAssistant);
+                if (!voiceAssistant) speak(t.greeting);
+            };
+
+            return (
+                <div className="max-w-md mx-auto bg-gray-50 min-h-screen">
+                    <div className="bg-gradient-to-r from-green-600 to-blue-600 text-white p-4 shadow-lg">
+                        <div className="flex items-center justify-between mb-2">
+                            <div className="w-9"></div>
+                            <div className="flex flex-col items-center">
+                                <svg width="36" height="36" viewBox="0 0 100 100">
+                                    <defs>
+                                        <linearGradient id="sg" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" stopColor="#3B82F6"/>
+                                            <stop offset="100%" stopColor="#10B981"/>
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="M50 10 L85 25 L85 50 Q85 75 50 90 Q15 75 15 50 L15 25 Z" fill="url(#sg)" opacity="0.95"/>
+                                    <rect x="30" y="35" width="12" height="12" fill="white" opacity="0.95" rx="1"/>
+                                    <rect x="48" y="35" width="12" height="12" fill="white" opacity="0.95" rx="1"/>
+                                    <rect x="30" y="53" width="12" height="12" fill="white" opacity="0.95" rx="1"/>
+                                    <rect x="48" y="53" width="6" height="6" fill="white" opacity="0.95"/>
+                                </svg>
+                                <h1 className="text-2xl font-bold mt-0.5">{t.appName}</h1>
+                            </div>
+                            <div className="flex gap-2">
+                                <button onClick={toggleVoice} className={`w-9 h-9 rounded-full flex items-center justify-center ${voiceAssistant ? 'bg-yellow-400 text-gray-900' : 'bg-white bg-opacity-20'}`}>
+                                    <Users size={20}/>
+                                </button>
+                                <button onClick={() => setShowMenu(!showMenu)} className="w-9 h-9 rounded-full bg-white bg-opacity-20 flex items-center justify-center">
+                                    <Globe size={20}/>
+                                </button>
+                            </div>
+                        </div>
+                        <p className="text-xs text-center opacity-70" style={{fontSize:'9px'}}>Powered by NAFDAC</p>
+                        {assistantMessage && (
+                            <div className="mt-3 bg-white bg-opacity-20 rounded-xl p-3">
+                                <p className="text-sm">{assistantMessage}</p>
+                            </div>
+                        )}
+                        {showMenu && (
+                            <div className="absolute right-6 top-20 bg-white rounded-xl shadow-xl p-4 z-50">
+                                <div className="flex justify-between items-center mb-3">
+                                    <p className="text-gray-700 font-semibold">{t.selectLanguage}</p>
+                                    <button onClick={() => setShowMenu(false)} className="text-gray-500"><X size={20}/></button>
+                                </div>
+                                {['en','yo','ha','ig'].map(l => (
+                                    <button key={l} onClick={() => {setLanguage(l); setShowMenu(false);}} className="block w-full text-left px-4 py-2 rounded-lg hover:bg-gray-100 text-gray-800 mt-1">
+                                        {l==='en'?'English':l==='yo'?'Yoruba':l==='ha'?'Hausa':'Igbo'}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="pb-20 p-6">
+                        {activeTab === 'scan' && (
+                            <div>
+                                <h2 className="text-2xl font-bold text-center mb-6">{t.tagline}</h2>
+                                {voiceAssistant && (
+                                    <div className="mb-6 bg-yellow-50 border-2 border-yellow-400 rounded-xl p-4">
+                                        <h3 className="font-bold text-yellow-900 mb-2">{t.voiceAssistant}</h3>
+                                        <button onClick={() => speak('Tap green button to scan medicine')} disabled={isSpeaking} className={`w-full py-3 rounded-lg font-semibold ${isSpeaking?'bg-gray-300 text-gray-600':'bg-yellow-400 text-gray-900'}`}>
+                                            {t.helpMe} 🔊
+                                        </button>
+                                    </div>
+                                )}
+
+                                {!showCamera && !scanning && !scanResult && (
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <button onClick={handleScan} className="flex flex-col items-center justify-center p-6 bg-gradient-to-br from-green-500 to-green-600 text-white rounded-2xl shadow-lg">
+                                            <div className="mb-3"><Camera/></div>
+                                            <span className="font-semibold text-center">{t.scanQR}</span>
+                                        </button>
+                                        <button onClick={handleScan} className="flex flex-col items-center justify-center p-6 bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-2xl shadow-lg">
+                                            <div className="mb-3"><Search/></div>
+                                            <span className="font-semibold text-center">Barcode</span>
+                                        </button>
+                                        <button onClick={handleScan} className="flex flex-col items-center justify-center p-6 bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-2xl shadow-lg">
+                                            <div className="mb-3"><FileText/></div>
+                                            <span className="font-semibold text-center">Upload</span>
+                                        </button>
+                                        <button onClick={handleScan} className="flex flex-col items-center justify-center p-6 bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-2xl shadow-lg">
+                                            <div className="mb-3"><Info/></div>
+                                            <span className="font-semibold text-center">Demo</span>
+                                        </button>
+                                    </div>
+                                )}
+
+                                {showCamera && (
+                                    <div className="bg-gray-900 rounded-2xl p-8 text-center" style={{height:'400px', display:'flex', flexDirection:'column', justifyContent:'center'}}>
+                                        <p className="text-white text-lg mb-4">Scanning...</p>
+                                        <div className="bg-gray-700 rounded-full h-2 mb-2 mx-auto w-full max-w-xs">
+                                            <div className="bg-green-500 h-2 rounded-full transition-all duration-200" style={{width:scanProgress+'%'}}></div>
+                                        </div>
+                                        <p className="text-green-400 font-bold text-xl">{scanProgress}%</p>
+                                    </div>
+                                )}
+
+                                {scanning && (
+                                    <div className="text-center py-12">
+                                        <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-green-600 mx-auto mb-4"></div>
+                                        <p className="text-lg font-semibold text-gray-700">Verifying with NAFDAC...</p>
+                                    </div>
+                                )}
+
+                                {scanResult && !scanning && !showCamera && (
+                                    <div className={`p-6 rounded-2xl shadow-xl ${scanResult.status==='authentic'?'bg-green-50 border-2 border-green-500':'bg-red-50 border-2 border-red-500'}`}>
+                                        <div className="flex items-center gap-3 mb-4">
+                                            {scanResult.status==='authentic'?<CheckCircle size={40}/>:<XCircle size={40}/>}
+                                            <div>
+                                                <h3 className={`text-2xl font-bold ${scanResult.status==='authentic'?'text-green-700':'text-red-700'}`}>
+                                                    {scanResult.status==='authentic'?t.authentic:t.fake}
+                                                </h3>
+                                                <p className="text-sm mt-1 text-gray-700">{scanResult.status==='authentic'?t.authenticMsg:t.fakeMsg}</p>
+                                            </div>
+                                        </div>
+                                        <div className="bg-white rounded-xl p-4 mb-4">
+                                            <h4 className="font-bold text-lg mb-3">{scanResult.name}</h4>
+                                            <div className="grid grid-cols-2 gap-3 text-sm">
+                                                <div>
+                                                    <p className="text-gray-500">{t.manufacturer}</p>
+                                                    <p className="font-semibold text-gray-800">{scanResult.manufacturer}</p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-gray-500">{t.batch}</p>
+                                                    <p className="font-semibold text-gray-800">{scanResult.batch}</p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-gray-500">{t.expiry}</p>
+                                                    <p className="font-semibold text-gray-800">{scanResult.expiry}</p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-gray-500">{t.nafdac}</p>
+                                                    <p className="font-semibold text-gray-800">{scanResult.nafdac}</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <button onClick={() => setScanResult(null)} className="w-full bg-gray-600 text-white py-3 rounded-xl font-semibold hover:bg-gray-700">
+                                            Scan Another Drug
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {activeTab === 'profile' && (
+                            <div>
+                                <div className="bg-gradient-to-br from-green-500 to-blue-600 rounded-2xl p-6 text-white text-center mb-6">
+                                    <div className="w-24 h-24 bg-white rounded-full mx-auto mb-4 flex items-center justify-center">
+                                        <Users size={48}/>
+                                    </div>
+                                    <h2 className="text-2xl font-bold">Chris Osagiede</h2>
+                                    <p className="text-sm opacity-90 mt-1">chris.osagiede@email.com</p>
+                                </div>
+                                <div className="bg-white rounded-xl p-4 shadow-md">
+                                    <h3 className="font-bold text-lg mb-3">Scan History</h3>
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between items-center py-2 border-b">
+                                            <div>
+                                                <p className="font-semibold">Paracetamol 500mg</p>
+                                                <p className="text-xs text-gray-500">2 hours ago</p>
+                                            </div>
+                                            <CheckCircle size={20}/>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t shadow-lg">
+                        <div className="grid grid-cols-4 gap-1 p-2">
+                            <button onClick={() => setActiveTab('scan')} className={`flex flex-col items-center py-3 rounded-lg ${activeTab==='scan'?'bg-green-50 text-green-600':'text-gray-600'}`}>
+                                <Camera/>
+                                <span className="text-xs mt-1 font-semibold">{t.scan}</span>
+                            </button>
+                            <button onClick={() => setActiveTab('pharmacies')} className={`flex flex-col items-center py-3 rounded-lg ${activeTab==='pharmacies'?'bg-blue-50 text-blue-600':'text-gray-600'}`}>
+                                <MapPin/>
+                                <span className="text-xs mt-1 font-semibold">{t.pharmacies}</span>
+                            </button>
+                            <button onClick={() => setActiveTab('report')} className={`flex flex-col items-center py-3 rounded-lg ${activeTab==='report'?'bg-red-50 text-red-600':'text-gray-600'}`}>
+                                <AlertTriangle/>
+                                <span className="text-xs mt-1 font-semibold">{t.report}</span>
+                            </button>
+                            <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center py-3 rounded-lg ${activeTab==='profile'?'bg-purple-50 text-purple-600':'text-gray-600'}`}>
+                                <Users/>
+                                <span className="text-xs mt-1 font-semibold">{t.profile}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+    </script>
+</body>
+</html>
